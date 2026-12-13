@@ -1,4 +1,6 @@
 import datetime
+import random
+import string
 from zoneinfo import ZoneInfo
 
 import ephem
@@ -7,18 +9,50 @@ import ephem
 def main() -> None:
     tz = ZoneInfo("Europe/Copenhagen")
     ephem_date = ephem.Date(datetime.date(2000, 1, 1))
-    cell: dict[int, dict[int, dict[int, list[int]]]] = {}
+    cell: dict[int, dict[int, list[int]]] = {}
+    ical: list[tuple[str, str]] = []
     for i in range(12 * 1000):
         ephem_date = ephem.next_full_moon(ephem_date)
-        local_date = ephem_date.datetime().replace(tzinfo=datetime.UTC).astimezone(tz)
-        cell.setdefault(local_date.month, {}).setdefault(local_date.day, {}).setdefault(local_date.weekday(), []).append(local_date.year)
-    for month in sorted(cell):
-        print("")
-        for day in sorted(cell[month]):
-            for weekday in sorted(cell[month][day]):
-                if weekday == 3:
-                    print(f"torsdag d. {day}/{month}:", *cell[month][day][weekday][:5])
+        utc_date = ephem_date.datetime()
+        local_date = utc_date.replace(tzinfo=datetime.UTC).astimezone(tz)
+        weekday = local_date.weekday()
+        if weekday == 3:
+            cell.setdefault(local_date.month, {}).setdefault(local_date.day, []).append(local_date.year)
+            if local_date.year < 2100:
+                dtstart = local_date.strftime("%Y%m%d")
+                utc_exact = utc_date.strftime("%Y-%m-%dT%H:%M:%SZ")
+                ical.append((dtstart, utc_exact))
+    with open("brian.txt", "w") as ofp:
+        for month in sorted(cell):
+            print("", file=ofp)
+            for day in sorted(cell[month]):
+                print(f"torsdag d. {day}/{month}:", *cell[month][day][:5], file=ofp)
 
+    now = datetime.datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    dtstamp = f"{now:%Y%m%d}T000000Z"
+    with open("brian.ics", "w") as ofp:
+        ofp.write("""\
+BEGIN:VCALENDAR
+VERSION:2.0
+CALSCALE:GREGORIAN
+PRODID:-//TAAGEKAMMERET//Brianfodring//EN
+""")
+        for dtstart, utc_exact in ical:
+            uid = ''.join(random.Random(utc_exact).choices(string.ascii_lowercase + string.digits, k=50))
+            description = f"Fuldmåne indtræffer {utc_exact}, beregnet med PyEphem {today}"
+            ofp.write(f"""\
+BEGIN:VEVENT
+DTSTAMP:{dtstamp}
+DTSTART;VALUE=DATE:{dtstart}
+DURATION:P1D
+SUMMARY:Brianfodring
+DESCRIPTION:{description}
+UID:brian{uid}@TAAGEKAMMERET.dk
+END:VEVENT
+"""
+            )
+        ofp.write("END:VCALENDAR\n")
 
 if __name__ == "__main__":
     main()
