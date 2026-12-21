@@ -22,11 +22,21 @@ def main() -> None:
                 dtstart = local_date.strftime("%Y%m%d")
                 utc_exact = utc_date.strftime("%Y-%m-%dT%H:%M:%SZ")
                 ical.append((dtstart, utc_exact))
+    with open("brian-kronologisk.txt", "w") as ofp:
+        for _, utc_exact in ical:
+            print(f"torsdag {utc_exact}", file=ofp)
     with open("brian.txt", "w") as ofp:
         for month in sorted(cell):
             print("", file=ofp)
             for day in sorted(cell[month]):
                 print(f"torsdag d. {day}/{month}:", *cell[month][day][:5], file=ofp)
+    with open("brian2100.txt", "w") as ofp:
+        for month in sorted(cell):
+            print("", file=ofp)
+            for day in sorted(cell[month]):
+                years = [y for y in cell[month][day] if y <= 2100]
+                if years:
+                    print(f"torsdag d. {day}/{month}:", *years, file=ofp)
 
     now = datetime.datetime.now()
     today = now.strftime("%Y-%m-%d")
