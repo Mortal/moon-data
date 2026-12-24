@@ -11,17 +11,30 @@ def main() -> None:
     ephem_date = ephem.Date(datetime.date(2000, 1, 1))
     cell: dict[int, dict[int, list[int]]] = {}
     ical: list[tuple[str, str]] = []
-    for i in range(12 * 1000):
+    seen = 0
+    done = 0
+    for i in range(12 * 10000):
         ephem_date = ephem.next_full_moon(ephem_date)
-        utc_date = ephem_date.datetime()
+        try:
+            utc_date = ephem_date.datetime()
+        except ValueError:
+            # "year must be in 1..9999, not 10000"
+            break
         local_date = utc_date.replace(tzinfo=datetime.UTC).astimezone(tz)
         weekday = local_date.weekday()
         if weekday == 3:
-            cell.setdefault(local_date.month, {}).setdefault(local_date.day, []).append(local_date.year)
+            ex = cell.setdefault(local_date.month, {}).setdefault(local_date.day, [])
+            if len(ex) == 0:
+                seen += 1
+            if len(ex) == 4:
+                done += 1
+            ex.append(local_date.year)
             if local_date.year < 2100:
                 dtstart = local_date.strftime("%Y%m%d")
                 utc_exact = utc_date.strftime("%Y-%m-%dT%H:%M:%SZ")
                 ical.append((dtstart, utc_exact))
+        if done == 366:
+            break
     with open("brian-kronologisk.txt", "w") as ofp:
         for _, utc_exact in ical:
             print(f"torsdag {utc_exact}", file=ofp)
